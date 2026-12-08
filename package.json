@@ -1,0 +1,23 @@
+{
+  "name": "antigravity-multi-agent-handoff-plugin",
+  "version": "1.0.0",
+  "description": "Multi-Agent Orchestration & Autonomous Handoff Plugin bridging Antigravity, DeepSeek Harness, and extensible custom AI adapters.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "start:mcp": "node src/mcp/server.ts",
+    "test": "node --test tests/e2e-handoff.test.ts",
+    "check:agents": "node -e \"import('./src/core/config-loader.ts').then(async ({loadAgentsConfig}) => { const {OrchestratorBus} = await import('./src/core/orchestrator-bus.ts'); const {config} = loadAgentsConfig(); const bus = new OrchestratorBus(config); console.log(JSON.stringify(await bus.registry.checkAllHealth(), null, 2)); })\""
+  },
+  "keywords": [
+    "antigravity",
+    "deepseek-harness",
+    "multi-agent",
+    "mcp",
+    "orchestration",
+    "handoff"
+  ],
+  "license": "MIT"
+}

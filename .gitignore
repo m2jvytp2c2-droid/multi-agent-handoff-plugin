@@ -1,0 +1,7 @@
+logs/
+node_modules/
+.maoh-lock.json
+antigravity-reverse-queue.json
+*.tmp
+*.log
+.DS_Store

@@ -1,0 +1,24 @@
+{
+  "multi-agent-handoff-guard": {
+    "enabled": true,
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node src/hooks/post-tool-use.ts",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node src/hooks/stop-fallback.ts",
+        "timeout": 190
+      }
+    ]
+  }
+}

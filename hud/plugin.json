@@ -1,0 +1,7 @@
+{
+  "name": "Multi-Agent Handoff 常驻协同监控面板",
+  "description": "跨对话、跨重启永久常驻的多智能体双向协同悬浮状态面板（Antigravity ↔ DeepSeek Harness 实时执行者、交接次数、健康状态与审计链路）。",
+  "version": "1.0.0",
+  "author": "Antigravity Orchestrator",
+  "main": "index.js"
+}

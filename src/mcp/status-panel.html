@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Multi-Agent Handoff Status</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: var(--color-background-primary, #0f172a);
+      --card: var(--color-background-secondary, #1e293b);
+      --border: var(--color-border-primary, #334155);
+      --text: var(--color-text-primary, #f1f5f9);
+      --muted: var(--color-text-secondary, #94a3b8);
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 14px;
+      font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 12px;
+    }
+    .status-line {
+      font-weight: 600;
+      font-size: 14px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .badge.running { background: rgba(56, 189, 248, 0.2); color: var(--accent); }
+    .badge.completed { background: rgba(34, 197, 94, 0.2); color: var(--ok); }
+    .badge.idle { background: rgba(148, 163, 184, 0.2); color: var(--muted); }
+    .badge.needs_human_intervention { background: rgba(239, 68, 68, 0.2); color: var(--err); }
+    .section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+    }
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .section h3 {
+      margin: 0;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+    .btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 3px 9px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .btn:hover { border-color: var(--accent); color: var(--accent); }
+    .agents-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 8px;
+    }
+    .agent-card {
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 12px;
+    }
+    .dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 6px;
+    }
+    .dot.ok { background: var(--ok); }
+    .dot.off { background: var(--muted); }
+    .timeline {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+    .timeline li {
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .timeline li:last-child { border-bottom: none; }
+    .meta {
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .files {
+      margin-top: 4px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: var(--accent);
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <div class="status-line" id="statusLine">当前执行者：待命中 (Antigravity) | 交接次数：0/4</div>
+      <div class="meta" id="goalLine">双向自主兜底总线就绪 (Antigravity ↔ DeepSeek Harness)</div>
+    </div>
+    <span class="badge idle" id="statusBadge">IDLE</span>
+  </div>
+
+  <div class="section">
+    <div class="section-header">
+      <h3>已注册智能体 (Registered Adapters)</h3>
+      <button class="btn" id="refreshBtn" type="button">刷新状态</button>
+    </div>
+    <div class="agents-grid" id="agentsGrid">
+      <div class="agent-card"><span class="dot ok"></span><strong>Antigravity</strong><div class="meta">Primary · MCP / Hooks</div></div>
+      <div class="agent-card"><span class="dot ok"></span><strong>DeepSeek Harness</strong><div class="meta">Fallback · Headless CLI</div></div>
+    </div>
+  </div>
+
+  <div class="section">
+    <h3>协同链路日志 (Handoff Audit Trail)</h3>
+    <ul class="timeline" id="timeline">
+      <li class="meta">暂无交接记录。当 Antigravity 与 DeepSeek Harness 发生协同交接时将在此实时展示。</li>
+    </ul>
+  </div>
+
+  <script>
+    let rpcId = 1;
+    const pending = new Map();
+
+    function postRpc(method, params) {
+      const id = rpcId++;
+      return new Promise((resolve, reject) => {
+        pending.set(id, { resolve, reject });
+        window.parent.postMessage({ jsonrpc: '2.0', id, method, params }, '*');
+      });
+    }
+
+    function postNotification(method, params) {
+      window.parent.postMessage({ jsonrpc: '2.0', method, params }, '*');
+    }
+
+    function applyThemeVars(hostContext) {
+      const vars = hostContext && hostContext.styles && hostContext.styles.variables;
+      if (!vars) return;
+      for (const [k, v] of Object.entries(vars)) {
+        if (typeof v === 'string') document.documentElement.style.setProperty(k, v);
+      }
+    }
+
+    function renderAgents(agents) {
+      if (!Array.isArray(agents) || !agents.length) return;
+      const grid = document.getElementById('agentsGrid');
+      grid.innerHTML = '';
+      for (const a of agents) {
+        const healthy = a.health ? a.health.healthy : a.enabled;
+        const card = document.createElement('div');
+        card.className = 'agent-card';
+        card.innerHTML = `
+          <div><span class="dot ${healthy ? 'ok' : 'off'}"></span><strong>${a.name}</strong></div>
+          <div class="meta">${a.enabled ? (healthy ? 'Healthy' : 'Unreachable') : 'Disabled'} · ${a.transport} · P${a.priority}</div>
+          <div class="meta">${(a.capabilities || []).slice(0, 4).join(', ')}</div>
+        `;
+        grid.appendChild(card);
+      }
+    }
+
+    function render(data) {
+      if (!data) return;
+      if (data.agents) renderAgents(data.agents);
+      const state = data.live_state || data;
+      const agent = state.current_agent_name || state.current_agent_id || '待命中 (Antigravity)';
+      const hops = state.hop_count ?? 0;
+      const maxHops = state.max_hops ?? 4;
+      document.getElementById('statusLine').textContent = `当前执行者：${agent} | 交接次数：${hops}/${maxHops}`;
+      document.getElementById('goalLine').textContent = state.original_goal
+        ? `任务 [${state.task_id || '-'}]: ${state.original_goal}`
+        : '双向自主兜底总线就绪 (Antigravity ↔ DeepSeek Harness)';
+
+      const badge = document.getElementById('statusBadge');
+      const st = state.status || 'idle';
+      badge.className = `badge ${st}`;
+      badge.textContent = st.replace(/_/g, ' ').toUpperCase();
+
+      const events = state.recent_events || data.recent_events || [];
+      const list = document.getElementById('timeline');
+      if (!events.length) return;
+      list.innerHTML = '';
+      for (const evt of [...events].reverse()) {
+        const li = document.createElement('li');
+        const filesHtml = evt.modified_files && evt.modified_files.length
+          ? `<div class="files">变更文件: ${evt.modified_files.join(', ')}</div>`
+          : '';
+        li.innerHTML = `
+          <div><strong>[${evt.event_type}]</strong> ${evt.summary || ''}</div>
+          <div class="meta">${evt.timestamp || ''} · Hop ${evt.hop_count ?? 0}/${evt.max_hops ?? maxHops}</div>
+          ${filesHtml}
+        `;
+        list.appendChild(li);
+      }
+    }
+
+    window.addEventListener('message', (event) => {
+      const msg = event.data;
+      if (!msg || typeof msg !== 'object' || msg.jsonrpc !== '2.0') return;
+
+      // Response to our outgoing JSON-RPC requests
+      if (msg.id !== undefined && pending.has(msg.id)) {
+        const { resolve, reject } = pending.get(msg.id);
+        pending.delete(msg.id);
+        if (msg.error) reject(msg.error);
+        else resolve(msg.result);
+        return;
+      }
+
+      // Host ping
+      if (msg.method === 'ping' && msg.id !== undefined) {
+        window.parent.postMessage({ jsonrpc: '2.0', id: msg.id, result: {} }, '*');
+        return;
+      }
+
+      // Tool result notification from Antigravity host
+      if (msg.method === 'ui/notifications/tool-result' && msg.params) {
+        render(msg.params.structuredContent || msg.params);
+        return;
+      }
+
+      if (msg.method === 'ui/notifications/host-context-changed' && msg.params) {
+        applyThemeVars(msg.params);
+      }
+    });
+
+    async function refreshFromServer() {
+      try {
+        const res = await postRpc('tools/call', { name: 'check_handoff_status', arguments: { limit: 20 } });
+        if (res && res.structuredContent) render(res.structuredContent);
+      } catch {
+        // ignore if host disallows direct call
+      }
+    }
+
+    document.getElementById('refreshBtn').addEventListener('click', refreshFromServer);
+
+    // Perform SEP-1865 MCP Apps initialization handshake with Antigravity host
+    (async () => {
+      try {
+        const initRes = await postRpc('ui/initialize', {
+          protocolVersion: '2025-03-26',
+          appInfo: { name: 'Multi-Agent Handoff', version: '1.0.0' },
+          appCapabilities: {}
+        });
+        if (initRes && initRes.hostContext) {
+          applyThemeVars(initRes.hostContext);
+        }
+        postNotification('ui/notifications/initialized', {});
+        postNotification('ui/notifications/size-changed', { height: document.body.scrollHeight + 24 });
+      } catch {
+        // Standalone browser fallback
+      }
+    })();
+  </script>
+</body>
+</html>

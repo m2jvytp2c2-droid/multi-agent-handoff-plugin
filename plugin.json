@@ -1,0 +1,11 @@
+{
+  "name": "multi-agent-handoff",
+  "displayName": "Multi-Agent Handoff (Antigravity ↔ DeepSeek Harness)",
+  "version": "1.0.0",
+  "description": "Bidirectional multi-agent orchestration and autonomous silent fallback between Antigravity, DeepSeek Harness, and extensible peer AI adapters.",
+  "suggestedPrompts": [
+    "List all registered peer AI agents and check their health status",
+    "Delegate this blocked debugging task to DeepSeek Harness with full workspace context",
+    "Show the multi-agent handoff status panel and recent collaboration audit logs"
+  ]
+}

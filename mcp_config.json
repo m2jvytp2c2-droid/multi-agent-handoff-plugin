@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "bus": {
+      "command": "node",
+      "args": [
+        "${PLUGIN_ROOT}/src/mcp/server.ts"
+      ],
+      "env": {
+        "MAOH_CONFIG_PATH": "${PLUGIN_ROOT}/agents.config.json"
+      }
+    }
+  }
+}

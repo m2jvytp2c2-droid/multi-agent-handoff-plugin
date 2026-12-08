@@ -1,0 +1,147 @@
+{
+  "version": "1.0.0",
+  "default_primary_agent": "antigravity",
+  "fallback_chain": [
+    "deepseek-harness",
+    "antigravity"
+  ],
+  "circuit_breaker": {
+    "max_hops": 4,
+    "execution_timeout_ms": 180000,
+    "duplicate_error_threshold": 2,
+    "consecutive_tool_error_threshold": 3
+  },
+  "workspace_lock": {
+    "enabled": true,
+    "lock_file_name": ".maoh-lock.json",
+    "ttl_ms": 300000,
+    "acquire_timeout_ms": 15000,
+    "poll_interval_ms": 200
+  },
+  "observability": {
+    "log_dir": "logs",
+    "audit_log_file": "handoff-audit.jsonl",
+    "live_state_file": "live-state.json",
+    "max_recent_events": 40
+  },
+  "agents": [
+    {
+      "id": "antigravity",
+      "name": "Antigravity",
+      "kind": "antigravity",
+      "enabled": true,
+      "priority": 100,
+      "capabilities": [
+        "coding",
+        "ui",
+        "browser",
+        "mcp",
+        "architecture",
+        "debugging"
+      ],
+      "transport": "mcp",
+      "timeout_ms": 180000,
+      "mcp": {
+        "server_name": "multi-agent-handoff-orchestrator",
+        "tool_name": "delegate_to_peer_agent",
+        "reverse_queue_file": "antigravity-reverse-queue.json"
+      }
+    },
+    {
+      "id": "deepseek-harness",
+      "name": "DeepSeek Harness",
+      "kind": "deepseek-harness",
+      "enabled": true,
+      "priority": 90,
+      "capabilities": [
+        "reasoning",
+        "coding",
+        "debugging",
+        "refactoring",
+        "math",
+        "cli"
+      ],
+      "transport": "cli",
+      "timeout_ms": 180000,
+      "cli": {
+        "command": "${DSH_COMMAND:-dsh}",
+        "args": [
+          "--profile",
+          "headless",
+          "--json",
+          "-"
+        ],
+        "json_stream": true,
+        "input_mode": "stdin"
+      },
+      "http": {
+        "base_url": "http://127.0.0.1:3000",
+        "endpoint": "/api/tasks",
+        "health_endpoint": "http://127.0.0.1:3000/health"
+      }
+    },
+    {
+      "id": "codex-cli",
+      "name": "Codex CLI (Template)",
+      "kind": "cli-generic",
+      "enabled": false,
+      "priority": 75,
+      "capabilities": [
+        "coding",
+        "debugging",
+        "testing"
+      ],
+      "transport": "cli",
+      "timeout_ms": 180000,
+      "cli": {
+        "command": "codex",
+        "args": [
+          "exec",
+          "-"
+        ],
+        "input_mode": "stdin"
+      }
+    },
+    {
+      "id": "claude-code",
+      "name": "Claude Code (Template)",
+      "kind": "cli-generic",
+      "enabled": false,
+      "priority": 70,
+      "capabilities": [
+        "coding",
+        "architecture",
+        "review"
+      ],
+      "transport": "cli",
+      "timeout_ms": 180000,
+      "cli": {
+        "command": "claude",
+        "args": [
+          "-p"
+        ],
+        "input_mode": "arg"
+      }
+    },
+    {
+      "id": "local-openai-compatible",
+      "name": "Local OpenAI-Compatible Model (Template)",
+      "kind": "openai-compatible",
+      "enabled": false,
+      "priority": 50,
+      "capabilities": [
+        "reasoning",
+        "offline",
+        "summarization"
+      ],
+      "transport": "http",
+      "timeout_ms": 120000,
+      "http": {
+        "base_url": "${LOCAL_LLM_BASE_URL:-http://127.0.0.1:11434}",
+        "endpoint": "/v1/chat/completions",
+        "model": "${LOCAL_LLM_MODEL:-qwen2.5-coder:32b}",
+        "api_key_env": "LOCAL_LLM_API_KEY"
+      }
+    }
+  ]
+}
